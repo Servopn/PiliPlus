@@ -29,6 +29,13 @@ import 'package:get/get_instance/src/extension_instance.dart';
 import 'package:jni/jni.dart' show JStringExtension;
 import 'package:path/path.dart' as path;
 
+/// 默认不向系统发布"正在播放"的媒体会话状态。
+/// MIUI 一旦看到新的 PLAYING 媒体会话，就会把上一个正在播放/投音的会话暂停；
+/// 抖音正是靠"会话状态停在 STOPPED"做到边刷视频、边让音箱继续放歌。
+/// 需要恢复后台播控/通知栏控制时：--dart-define=NO_MEDIA_SESSION=false
+const bool kNoMediaSessionState =
+    bool.fromEnvironment('NO_MEDIA_SESSION', defaultValue: true);
+
 Future<VideoPlayerServiceHandler> initAudioService() {
   if (Platform.isLinux) {
     AudioServiceMpris.init(
@@ -183,6 +190,11 @@ class VideoPlayerServiceHandler extends BaseAudioHandler with SeekHandler {
     String? debugLabel,
   }) {
     if (!enableBackgroundPlay || _item.isEmpty) {
+      return;
+    }
+
+    // 关键：不把 PLAYING 状态报给系统，避免 MIUI 暂停正在投音的音乐
+    if (kNoMediaSessionState) {
       return;
     }
 
