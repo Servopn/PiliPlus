@@ -112,6 +112,13 @@ enum SegmentType {
     Color(0xFFe53935),
     [ActionType.mute],
   ),
+  aigc(
+    'AIGC/内容标注',
+    'AIGC',
+    '整个视频级标注：由 AI 生成或 AI 参与的解说、文案、画面或整体内容。',
+    Color(0xFF8e44ad),
+    [ActionType.full],
+  ),
   ;
 
   /// from https://github.com/hanydd/BilibiliSponsorBlock/blob/master/public/_locales/zh_CN/messages.json
