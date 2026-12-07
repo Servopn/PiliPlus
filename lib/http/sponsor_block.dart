@@ -11,6 +11,7 @@ import 'package:PiliPlus/models_new/sponsor_block/segment_item.dart';
 import 'package:PiliPlus/models_new/sponsor_block/user_info.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 
@@ -179,25 +180,34 @@ abstract final class SponsorBlock {
   ///   "locked": int,      // 绑定记录是否锁定
   /// }
   /// TODO: show port video info dialog
+  /// 服务端改为按 bvid 的 SHA-256 前 4 位分桶：
+  /// GET /api/portVideo/{hashPrefix} → PortVideo[]
+  /// https://github.com/BilibiliSponsorBlock/plugin/blob/master/src/requests/portVideo.ts
   static Future<LoadingState<String>> getPortVideo({
     required String bvid,
     required int cid,
   }) async {
+    final prefix = sha256.convert(utf8.encode(bvid)).toString().substring(0, 4);
     final res = await Request().get(
-      _api(SponsorBlockApi.portVideo),
-      queryParameters: {
-        'videoID': bvid,
-        'cid': cid.toString(),
-      },
+      _api('${SponsorBlockApi.portVideo}/$prefix'),
       options: options,
     );
 
     if (res.statusCode == 200) {
-      if (res.data case final Map<String, dynamic> data) {
-        if (data['ytbID'] case String ytbId) {
-          return Success(ytbId);
+      if (res.data case final List list) {
+        for (final item in list) {
+          if (item is Map &&
+              item['bvID'] == bvid &&
+              item['cid'] == cid.toString() &&
+              item['ytbID'] is String) {
+            return Success(item['ytbID'] as String);
+          }
         }
       }
+      return const Success(''); // 该视频没有绑定记录
+    }
+    if (res.statusCode == 404) {
+      return const Success('');
     }
     return getErrMsg(res);
   }
